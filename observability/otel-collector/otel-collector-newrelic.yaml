@@ -1,0 +1,88 @@
+# OpenTelemetry Collector — destinos locais + New Relic.
+# Ative com OTEL_COLLECTOR_CONFIG=otel-collector-newrelic.yaml e NEW_RELIC_LICENSE_KEY.
+# Os mesmos dados vão para a stack Grafana local E para o New Relic (APM,
+# Distributed Tracing, Logs in Context e métricas dimensionais).
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  batch: {}
+  resource:
+    attributes:
+      - key: deployment.environment.name
+        value: ${env:DEPLOY_ENV}
+        action: insert
+  # O New Relic recomenda temporalidade DELTA para métricas OTLP.
+  cumulativetodelta: {}
+  # Limites de tamanho de atributo do New Relic (4095 caracteres).
+  transform/truncate:
+    trace_statements:
+      - context: span
+        statements:
+          - truncate_all(attributes, 4095)
+          - truncate_all(resource.attributes, 4095)
+    log_statements:
+      - context: log
+        statements:
+          - truncate_all(attributes, 4095)
+          - truncate_all(resource.attributes, 4095)
+
+exporters:
+  otlp/tempo:
+    endpoint: ${env:TEMPO_OTLP_ENDPOINT}
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: ${env:LOKI_OTLP_ENDPOINT}
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_to_telemetry_conversion:
+      enabled: true
+    enable_open_metrics: true
+  otlphttp/newrelic:
+    endpoint: ${env:NEW_RELIC_OTLP_ENDPOINT}
+    headers:
+      api-key: ${env:NEW_RELIC_LICENSE_KEY}
+    compression: gzip
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  telemetry:
+    metrics:
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, transform/truncate, batch]
+      exporters: [otlp/tempo, otlphttp/newrelic]
+    # Métricas em dois pipelines: cumulativas para o Prometheus, delta para o New Relic.
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [prometheus]
+    metrics/newrelic:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, cumulativetodelta, batch]
+      exporters: [otlphttp/newrelic]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, transform/truncate, batch]
+      exporters: [otlphttp/loki, otlphttp/newrelic]

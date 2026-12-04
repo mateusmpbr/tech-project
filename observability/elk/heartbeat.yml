@@ -1,0 +1,44 @@
+# Heartbeat: uptime/latência dos endpoints. Veja em Kibana > Observability > Uptime.
+heartbeat.monitors:
+  - type: http
+    id: query-service-health
+    name: query-service /healthz
+    schedule: "@every 10s"
+    urls: ["http://query-service:4000/healthz"]
+    check.response.status: [200]
+
+  - type: http
+    id: query-service-ready
+    name: query-service /readyz (MongoDB)
+    schedule: "@every 30s"
+    urls: ["http://query-service:4000/readyz"]
+    check.response.status: [200]
+
+  - type: tcp
+    id: command-service-grpc
+    name: command-service gRPC
+    schedule: "@every 10s"
+    hosts: ["command-service:50051"]
+
+  - type: tcp
+    id: kafka
+    name: Kafka broker
+    schedule: "@every 30s"
+    hosts: ["kafka:9092"]
+
+  - type: http
+    id: rabbitmq-management
+    name: RabbitMQ management
+    schedule: "@every 30s"
+    urls: ["http://rabbitmq:15672"]
+
+  - type: tcp
+    id: mongodb
+    name: MongoDB
+    schedule: "@every 30s"
+    hosts: ["mongodb:27017"]
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+
+logging.level: info

@@ -1,0 +1,60 @@
+# Workloads do projeto no Kubernetes.
+# Pré-requisito: "make tf-apply" (Terraform cria o cluster, os namespaces e a
+# stack de observabilidade: Prometheus/Grafana, Loki, Tempo e New Relic).
+#
+# Os ConfigMaps reutilizam os mesmos arquivos de observability/, por isso o
+# build precisa de --load-restrictor=LoadRestrictionsNone (veja o Makefile):
+#   kubectl kustomize --load-restrictor=LoadRestrictionsNone deploy/k8s | kubectl apply -f -
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: tech-project
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: tech-project
+    includeSelectors: false
+
+resources:
+  # dados e mensageria
+  - infra/mongodb.yaml
+  - infra/kafka.yaml
+  - infra/kafka-ui.yaml
+  - infra/rabbitmq.yaml
+  # aplicação
+  - apps/config.yaml
+  - apps/command-service.yaml
+  - apps/query-service.yaml
+  - apps/projector-service.yaml
+  - apps/notification-service.yaml
+  # observabilidade
+  - observability/otel-collector.yaml
+  - observability/servicemonitors.yaml
+  # ELK + Beats
+  - elk/elasticsearch.yaml
+  - elk/kibana.yaml
+  - elk/filebeat.yaml
+  - elk/heartbeat.yaml
+
+configMapGenerator:
+  - name: otel-collector-config
+    files:
+      - ../../observability/otel-collector/otel-collector.yaml
+      - ../../observability/otel-collector/otel-collector-newrelic.yaml
+  - name: heartbeat-config
+    files:
+      - ../../observability/elk/heartbeat.yml
+  - name: rabbitmq-config
+    files:
+      - ../../observability/rabbitmq/enabled_plugins
+
+# Troque para o seu registry em ambientes reais (ex.: ghcr.io/org/command-service:1.2.3)
+images:
+  - name: tech-project/command-service
+    newTag: local
+  - name: tech-project/query-service
+    newTag: local
+  - name: tech-project/projector-service
+    newTag: local
+  - name: tech-project/notification-service
+    newTag: local

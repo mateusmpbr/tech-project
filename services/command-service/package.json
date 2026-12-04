@@ -1,0 +1,18 @@
+{
+  "name": "command-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lado de escrita (CQRS): API gRPC, Event Store no MongoDB, publica eventos no Kafka",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --require @tech/shared/telemetry src/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "@tech/shared": "1.0.0",
+    "kafkajs": "^2.2.4",
+    "mongodb": "^7.9.1"
+  }
+}

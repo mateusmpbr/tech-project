@@ -1,0 +1,69 @@
+prometheus:
+  prometheusSpec:
+    # Seleciona ServiceMonitors/PrometheusRules de qualquer release/namespace
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # Recebe as métricas geradas pelo Tempo (service graph / span metrics)
+    enableRemoteWriteReceiver: true
+    enableFeatures:
+      - exemplar-storage
+    retention: 7d
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+
+grafana:
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+      folder: /tmp/dashboards
+      provider:
+        foldersFromFilesStructure: false
+    datasources:
+      # Exemplars no Prometheus -> abre o trace no Tempo
+      exemplarTraceIdDestinations:
+        datasourceUid: tempo
+        traceIdLabelName: trace_id
+  additionalDataSources:
+    - name: Tempo
+      uid: tempo
+      type: tempo
+      url: http://tempo.${observability_namespace}.svc.cluster.local:3200
+      jsonData:
+        tracesToLogsV2:
+          datasourceUid: loki
+          spanStartTimeShift: "-5m"
+          spanEndTimeShift: "5m"
+          filterByTraceID: true
+          tags: [{ key: service.name, value: service_name }]
+        tracesToMetrics:
+          datasourceUid: prometheus
+        serviceMap:
+          datasourceUid: prometheus
+        nodeGraph:
+          enabled: true
+        lokiSearch:
+          datasourceUid: loki
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki.${observability_namespace}.svc.cluster.local:3100
+      jsonData:
+        derivedFields:
+          - name: TraceID
+            matcherType: label
+            matcherRegex: trace_id
+            datasourceUid: tempo
+            url: "$${__value.raw}"
+            urlDisplayLabel: Ver trace no Tempo
+    - name: Elasticsearch (Filebeat)
+      uid: elasticsearch
+      type: elasticsearch
+      url: http://elasticsearch.${app_namespace}.svc.cluster.local:9200
+      jsonData:
+        index: "filebeat-*"
+        timeField: "@timestamp"
+        logMessageField: app.msg
+        logLevelField: app.level

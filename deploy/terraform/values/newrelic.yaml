@@ -1,0 +1,27 @@
+# New Relic Kubernetes integration (nri-bundle).
+# global.licenseKey e global.cluster são definidos pelo Terraform.
+global:
+  lowDataMode: true
+
+newrelic-infrastructure:
+  enabled: true
+  privileged: true
+
+kube-state-metrics:
+  enabled: true
+
+nri-kube-events:
+  enabled: true
+
+nri-metadata-injection:
+  enabled: true
+
+newrelic-logging:
+  # Logs da aplicação já vão para o New Relic via OpenTelemetry Collector.
+  enabled: false
+
+newrelic-prometheus-agent:
+  enabled: false
+
+k8s-agents-operator:
+  enabled: false

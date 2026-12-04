@@ -1,0 +1,25 @@
+tempo:
+  reportingEnabled: false
+  retention: 48h
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+  # Gera métricas RED e o service graph a partir dos spans -> Prometheus
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: "${prometheus_url}/api/v1/write"
+  overrides:
+    defaults:
+      metrics_generator:
+        processors:
+          - service-graphs
+          - span-metrics
+          - local-blocks
+
+persistence:
+  enabled: true
+  size: 5Gi

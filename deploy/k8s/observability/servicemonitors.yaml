@@ -1,0 +1,51 @@
+# CRD do Prometheus Operator (instalado pelo kube-prometheus-stack via Terraform).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: otel-collector
+spec:
+  selector:
+    matchLabels:
+      app: otel-collector
+  endpoints:
+    - port: metrics
+      interval: 15s
+      honorLabels: true # mantém job=<service.namespace>/<service.name> vindo do OTel
+    - port: internal-metrics
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rabbitmq
+spec:
+  selector:
+    matchLabels:
+      app: rabbitmq
+  endpoints:
+    - port: prometheus
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: orders-alerts
+spec:
+  groups:
+    - name: orders
+      rules:
+        - alert: HighCommandErrorRate
+          expr: |
+            sum(rate(orders_commands_total{outcome="error"}[5m]))
+              / clamp_min(sum(rate(orders_commands_total[5m])), 1e-9) > 0.05
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: Mais de 5% dos comandos falhando com erro interno
+        - alert: ProjectionLagHigh
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(projector_event_lag_seconds_bucket[5m]))) > 10
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: Read model mais de 10s atrasado em relação ao write model (p95)

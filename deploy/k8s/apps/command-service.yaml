@@ -1,0 +1,73 @@
+# Lado de ESCRITA (CQRS): gRPC + Event Store (MongoDB) + producer Kafka
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: command-service
+  labels:
+    app: command-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: command-service
+  template:
+    metadata:
+      labels:
+        app: command-service
+        tier: app # Filebeat coleta logs de pods com este label
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: command-service
+          image: tech-project/command-service
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: grpc, containerPort: 50051 }
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app-secrets }
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+            - name: OTEL_SERVICE_NAME
+              value: command-service
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.namespace=tech-project,deployment.environment.name=k8s,k8s.namespace.name=$(POD_NAMESPACE),k8s.pod.name=$(POD_NAME),k8s.node.name=$(NODE_NAME)"
+            - { name: GRPC_PORT, value: "50051" }
+          readinessProbe:
+            tcpSocket: { port: grpc }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: grpc }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: command-service
+  labels:
+    app: command-service
+spec:
+  # Headless: o cliente gRPC resolve todos os pods via DNS e faz round_robin
+  # (com ClusterIP, a conexão HTTP/2 persistente ficaria presa em um único pod).
+  clusterIP: None
+  selector:
+    app: command-service
+  ports:
+    - { name: grpc, port: 50051, targetPort: grpc, appProtocol: grpc }

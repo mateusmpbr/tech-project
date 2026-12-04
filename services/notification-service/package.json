@@ -1,0 +1,14 @@
+{
+  "name": "notification-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Consome notificações do RabbitMQ (com DLQ) e simula o envio de e-mails",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --require @tech/shared/telemetry src/index.js"
+  },
+  "dependencies": {
+    "@tech/shared": "1.0.0",
+    "amqplib": "^0.10.9"
+  }
+}

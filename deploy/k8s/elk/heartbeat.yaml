@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: heartbeat
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: heartbeat
+  template:
+    metadata:
+      labels:
+        app: heartbeat
+    spec:
+      containers:
+        - name: heartbeat
+          image: docker.elastic.co/beats/heartbeat:8.17.4
+          args: ["-c", "/etc/heartbeat.yml", "-e"]
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 200Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/heartbeat.yml, subPath: heartbeat.yml, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: heartbeat-config, defaultMode: 0640 }

@@ -1,0 +1,43 @@
+# Filebeat (docker compose): lê os logs JSON do Pino que os serviços gravam no
+# volume compartilhado "app-logs" e indexa no Elasticsearch (data stream filebeat-*).
+#
+# No Kubernetes o Filebeat roda como DaemonSet lendo /var/log/containers
+# (veja deploy/k8s/elk/filebeat.yaml).
+filebeat.inputs:
+  - type: filestream
+    id: tech-project-app-logs
+    paths:
+      - /var/log/app/*.log
+    parsers:
+      # Cada linha é um JSON do Pino -> campos em "app.*"
+      # (app.level, app.msg, app.service, app.orderId, app.trace_id, ...)
+      - ndjson:
+          target: app
+          add_error_key: true
+          message_key: msg
+
+processors:
+  - add_fields:
+      target: ""
+      fields:
+        project: tech-project
+  - copy_fields:
+      fields:
+        - from: app.service
+          to: service.name
+        - from: app.trace_id
+          to: trace.id
+      fail_on_error: false
+      ignore_missing: true
+  - drop_fields:
+      fields: [agent.ephemeral_id, ecs.version, log.offset]
+      ignore_missing: true
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+
+setup.kibana:
+  host: "http://kibana:5601"
+
+logging.level: info
+logging.metrics.enabled: false

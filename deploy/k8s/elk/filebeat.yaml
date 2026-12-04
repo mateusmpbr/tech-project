@@ -1,0 +1,115 @@
+# Filebeat como DaemonSet: um pod por nó lendo /var/log/containers e
+# enriquecendo com metadados do Kubernetes (pod, namespace, labels).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: filebeat
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tech-project-filebeat
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, pods, nodes]
+    verbs: [get, watch, list]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tech-project-filebeat
+subjects:
+  - kind: ServiceAccount
+    name: filebeat
+    namespace: tech-project
+roleRef:
+  kind: ClusterRole
+  name: tech-project-filebeat
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+data:
+  filebeat.yml: |
+    filebeat.autodiscover:
+      providers:
+        - type: kubernetes
+          node: ${NODE_NAME}
+          templates:
+            # Somente pods da aplicação (label tier=app)
+            - condition:
+                equals:
+                  kubernetes.labels.tier: app
+              config:
+                - type: filestream
+                  id: container-${data.kubernetes.container.id}
+                  paths:
+                    - /var/log/containers/*-${data.kubernetes.container.id}.log
+                  parsers:
+                    - container: ~
+                  prospector.scanner.symlinks: true
+
+    processors:
+      - decode_json_fields:
+          fields: [message]
+          target: app
+          add_error_key: true
+      - copy_fields:
+          fields:
+            - { from: app.service, to: service.name }
+            - { from: app.trace_id, to: trace.id }
+          fail_on_error: false
+          ignore_missing: true
+
+    output.elasticsearch:
+      hosts: ["http://elasticsearch:9200"]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: filebeat
+spec:
+  selector:
+    matchLabels:
+      app: filebeat
+  template:
+    metadata:
+      labels:
+        app: filebeat
+    spec:
+      serviceAccountName: filebeat
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: filebeat
+          image: docker.elastic.co/beats/filebeat:8.17.4
+          args: ["-c", "/etc/filebeat.yml", "-e"]
+          env:
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          securityContext:
+            runAsUser: 0
+          resources:
+            requests: { cpu: 50m, memory: 100Mi }
+            limits: { memory: 300Mi }
+          volumeMounts:
+            - { name: config, mountPath: /etc/filebeat.yml, subPath: filebeat.yml, readOnly: true }
+            - { name: data, mountPath: /usr/share/filebeat/data }
+            - { name: varlog, mountPath: /var/log, readOnly: true }
+            - { name: containers, mountPath: /var/lib/docker/containers, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: filebeat-config, defaultMode: 0640 }
+        - name: varlog
+          hostPath: { path: /var/log }
+        - name: containers
+          hostPath: { path: /var/lib/docker/containers }
+        - name: data
+          hostPath: { path: /var/lib/filebeat-data, type: DirectoryOrCreate }

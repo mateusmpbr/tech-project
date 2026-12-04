@@ -1,0 +1,72 @@
+# OpenTelemetry Collector (gateway) — mesmos arquivos de config do docker compose
+# (gerados como ConfigMap pelo kustomize). A escolha do arquivo e a chave do New
+# Relic vêm do Secret "newrelic-credentials", criado pelo Terraform.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector-settings
+data:
+  OTEL_COLLECTOR_CONFIG: otel-collector.yaml # sobrescrito pelo Secret se houver chave do New Relic
+  DEPLOY_ENV: k8s
+  TEMPO_OTLP_ENDPOINT: tempo.observability.svc.cluster.local:4317
+  LOKI_OTLP_ENDPOINT: http://loki.observability.svc.cluster.local:3100/otlp
+  NEW_RELIC_OTLP_ENDPOINT: https://otlp.nr-data.net
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  labels:
+    app: otel-collector
+spec:
+  selector:
+    app: otel-collector
+  ports:
+    - { name: otlp-grpc, port: 4317, appProtocol: grpc }
+    - { name: otlp-http, port: 4318 }
+    - { name: metrics, port: 8889 }
+    - { name: internal-metrics, port: 8888 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: otel-collector
+  template:
+    metadata:
+      labels:
+        app: otel-collector
+    spec:
+      containers:
+        - name: otel-collector
+          image: otel/opentelemetry-collector-contrib:0.128.0
+          args: ["--config=/etc/otelcol/$(OTEL_COLLECTOR_CONFIG)"]
+          envFrom:
+            # Em envFrom, a ÚLTIMA fonte vence: o Secret sobrescreve o padrão.
+            - configMapRef: { name: otel-collector-settings }
+            - secretRef: { name: newrelic-credentials, optional: true }
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+            - { name: metrics, containerPort: 8889 }
+            - { name: internal-metrics, containerPort: 8888 }
+            - { name: health, containerPort: 13133 }
+          readinessProbe:
+            httpGet: { path: /, port: health }
+          livenessProbe:
+            httpGet: { path: /, port: health }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: config
+              mountPath: /etc/otelcol
+      volumes:
+        - name: config
+          configMap:
+            name: otel-collector-config

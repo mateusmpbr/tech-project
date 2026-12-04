@@ -1,0 +1,9 @@
+**/node_modules
+coverage
+.scannerwork
+deploy
+observability
+.github
+.git
+*.md
+.env

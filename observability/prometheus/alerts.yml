@@ -1,0 +1,34 @@
+groups:
+  - name: orders
+    rules:
+      - alert: HighCommandErrorRate
+        expr: |
+          sum(rate(orders_commands_total{outcome="error"}[5m]))
+            / clamp_min(sum(rate(orders_commands_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Mais de 5% dos comandos falhando com erro interno"
+
+      - alert: SlowCommands
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(order_command_duration_seconds_bucket[5m]))) > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 dos comandos acima de 500ms"
+
+      - alert: ProjectionLagHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(projector_event_lag_seconds_bucket[5m]))) > 10
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Read model mais de 10s atrasado em relação ao write model (p95)"
+
+      - alert: NotificationsDeadLettered
+        expr: sum(rabbitmq_queue_messages_ready) > 100
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Mensagens acumulando nas filas do RabbitMQ (verifique a DLQ)"

@@ -1,0 +1,16 @@
+{
+  "name": "@tech/shared",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./telemetry": "./src/telemetry.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.83.1",
+    "@opentelemetry/sdk-node": "^0.302.0",
+    "pino": "^10.4.0"
+  }
+}

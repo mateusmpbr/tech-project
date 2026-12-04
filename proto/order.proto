@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package orders.v1;
+
+// Lado de ESCRITA do CQRS: apenas comandos, que mudam estado.
+// As leituras ficam no query-service (GraphQL) sobre o read model.
+service OrderCommandService {
+  rpc CreateOrder (CreateOrderRequest) returns (CommandResult);
+  rpc PayOrder    (PayOrderRequest)    returns (CommandResult);
+  rpc CancelOrder (CancelOrderRequest) returns (CommandResult);
+}
+
+message OrderItem {
+  string sku        = 1;
+  int32  quantity   = 2;
+  double unit_price = 3;
+}
+
+message CreateOrderRequest {
+  string customer_id        = 1;
+  repeated OrderItem items  = 2;
+}
+
+message PayOrderRequest {
+  string order_id       = 1;
+  string payment_ref    = 2;
+}
+
+message CancelOrderRequest {
+  string order_id = 1;
+  string reason   = 2;
+}
+
+message CommandResult {
+  string order_id = 1;
+  int32  version  = 2;  // versão do aggregate após o comando
+  string status   = 3;
+}

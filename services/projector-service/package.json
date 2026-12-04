@@ -1,0 +1,17 @@
+{
+  "name": "projector-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Consome eventos do Kafka, atualiza o read model no MongoDB e publica notificações no RabbitMQ",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --require @tech/shared/telemetry src/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@tech/shared": "1.0.0",
+    "amqplib": "^0.10.9",
+    "kafkajs": "^2.2.4",
+    "mongodb": "^7.9.1"
+  }
+}

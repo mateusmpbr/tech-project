@@ -1,0 +1,17 @@
+{
+  "name": "tech-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Projeto de exemplo: pedidos com CQRS + Event Sourcing, gRPC, GraphQL, Kafka, RabbitMQ, MongoDB e observabilidade completa (OpenTelemetry, Prometheus, Grafana, Tempo, Loki, ELK Beats, New Relic).",
+  "workspaces": [
+    "libs/*",
+    "services/*"
+  ],
+  "scripts": {
+    "test": "mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"services/*/test/**/*.test.js\"",
+    "lint": "node --check $(git ls-files '*.js' 2>/dev/null || find services libs -name '*.js' -not -path '*/node_modules/*')"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

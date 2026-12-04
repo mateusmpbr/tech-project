@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+.scannerwork/
+.env
+
+# Terraform
+deploy/terraform/.terraform/
+deploy/terraform/.kube/
+deploy/terraform/*.tfstate
+deploy/terraform/*.tfstate.*
+deploy/terraform/*.tfvars
+!deploy/terraform/example.tfvars
